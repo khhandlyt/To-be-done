@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待办事项管理系统</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ===== CSS变量定义（支持主题切换） ===== */
+        :root {
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-color: #2c3e50;
+            --text-secondary: #7f8c8d;
+            --primary-color: #667eea;
+            --primary-hover: #5568d3;
+            --secondary-color: #764ba2;
+            --accent-color: #f093fb;
+            --success-color: #4ecdc4;
+            --warning-color: #ffa726;
+            --danger-color: #ff6b6b;
+            --border-color: #e1e8ed;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --shadow-hover: 0 8px 16px rgba(0, 0, 0, 0.15);
+            --input-bg: #ffffff;
+            --transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1a2e;
+            --card-bg: #16213e;
+            --text-color: #eaeaea;
+            --text-secondary: #b0b0b0;
+            --primary-color: #7c8aff;
+            --primary-hover: #6b7aff;
+            --secondary-color: #9d7aff;
+            --accent-color: #ff8cc8;
+            --success-color: #4fd1c7;
+            --warning-color: #ffb74d;
+            --danger-color: #ff7979;
+            --border-color: #2d3748;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            --shadow-hover: 0 8px 16px rgba(0, 0, 0, 0.5);
+            --input-bg: #1e2742;
+        }
+
+        /* ===== 全局样式 ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            min-height: 100vh;
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+            transition: var(--transition);
+        }
+
+        /* ===== 容器布局（Flex） ===== */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ===== 头部样式 ===== */
+        .header {
+            background: var(--card-bg);
+            padding: 25px 30px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            transition: var(--transition);
+        }
+
+        .header:hover {
+            box-shadow: var(--shadow-hover);
+        }
+
+        .header h1 {
+            color: var(--primary-color);
+            font-size: 2em;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* ===== 按钮样式 ===== */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--secondary-color);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #6a3a8a;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #3db5ab;
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #ff5252;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .btn-outline:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        /* ===== 统计卡片（Flex布局） ===== */
+        .stats-container {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            flex: 1;
+            min-width: 150px;
+            text-align: center;
+            transition: var(--transition);
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .stat-card h3 {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 10px;
+            font-weight: normal;
+        }
+
+        .stat-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat-card .progress-bar-container {
+            margin-top: 10px;
+            height: 8px;
+            background: var(--bg-color);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .stat-card .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        /* ===== 筛选和搜索区域 ===== */
+        .filter-section {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-color);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 14px;
+        }
+
+        .filter-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .filter-btn:hover {
+            border-color: var(--primary-color);
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--input-bg);
+            color: var(--text-color);
+            transition: var(--transition);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* ===== 分类标签 ===== */
+        .category-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-right: 8px;
+        }
+
+        .category-select {
+            padding: 8px 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--input-bg);
+            color: var(--text-color);
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* ===== 输入表单区域 ===== */
+        .input-section {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+        }
+
+        .input-section:hover {
+            box-shadow: var(--shadow-hover);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .form-input {
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--input-bg);
+            color: var(--text-color);
+            transition: var(--transition);
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .priority-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .priority-high {
+            background: rgba(255, 107, 107, 0.2);
+            color: var(--danger-color);
+        }
+
+        .priority-medium {
+            background: rgba(255, 167, 38, 0.2);
+            color: var(--warning-color);
+        }
+
+        .priority-low {
+            background: rgba(78, 205, 196, 0.2);
+            color: var(--success-color);
+        }
+
+        /* ===== 任务列表 ===== */
+        .task-list {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+        }
+
+        .task-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            background: var(--bg-color);
+            border-radius: 10px;
+            border-left: 4px solid var(--primary-color);
+            transition: var(--transition);
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .task-item:hover {
+            transform: translateX(5px);
+            box-shadow: var(--shadow);
+        }
+
+        .task-item.completed {
+            opacity: 0.7;
+            border-left-color: var(--success-color);
+        }
+
+        .task-item.overdue {
+            border-left-color: var(--danger-color);
+        }
+
+        .task-item.due-soon {
+            border-left-color: var(--warning-color);
+        }
+
+        .task-checkbox {
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            accent-color: var(--primary-color);
+            margin-top: 2px;
+        }
+
+        .task-content {
+            flex: 1;
+        }
+
+        .task-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .task-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-color);
+            word-break: break-word;
+        }
+
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .task-description {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            word-break: break-word;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .empty-state p {
+            font-size: 18px;
+            margin-top: 10px;
+        }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: var(--primary-color);
+            font-size: 1.5em;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
+
+        .modal-close:hover {
+            color: var(--danger-color);
+        }
+
+        /* ===== 分类管理 ===== */
+        .categories-section {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        .categories-list {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .category-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: var(--bg-color);
+            border: 2px solid var(--border-color);
+        }
+
+        .category-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid var(--card-bg);
+        }
+
+        /* ===== 图表容器 ===== */
+        .chart-container {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        .chart-container h3 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+
+        /* ===== 高亮搜索结果 ===== */
+        .highlight {
+            background: yellow;
+            color: #000;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        [data-theme="dark"] .highlight {
+            background: #ffd700;
+            color: #000;
+        }
+
+        /* ===== 响应式设计（媒体查询） ===== */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .header h1 {
+                font-size: 1.5em;
+            }
+
+            .stats-container {
+                flex-direction: column;
+            }
+
+            .stat-card {
+                min-width: 100%;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filter-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-input {
+                min-width: 100%;
+            }
+
+            .task-item {
+                flex-direction: column;
+            }
+
+            .task-actions {
+                width: 100%;
+            }
+
+            .task-actions .btn {
+                flex: 1;
+            }
+
+            .modal {
+                padding: 20px;
+            }
+        }
+
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .container {
+                max-width: 900px;
+            }
+        }
+
+        @media (min-width: 1025px) {
+            .container {
+                max-width: 1200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <!-- 头部 -->
+            <div class="header">
+                <h1>📋 待办事项管理系统</h1>
+                <div class="header-actions">
+                    <button class="btn btn-outline" @click="showImportModal = true">
+                        📥 导入数据
+                    </button>
+                    <button class="btn btn-outline" @click="exportData">
+                        📤 导出数据
+                    </button>
+                    <button class="btn btn-primary" @click="toggleTheme">
+                        <span>{{ isDarkMode ? '☀️' : '🌙' }}</span>
+                        <span>{{ isDarkMode ? '浅色模式' : '暗黑模式' }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 统计信息 -->
+            <div class="stats-container">
+                <div class="stat-card">
+                    <h3>总任务数</h3>
+                    <div class="number">{{ totalTasks }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>已完成</h3>
+                    <div class="number">{{ completedTasks }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>待完成</h3>
+                    <div class="number">{{ pendingTasks }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>完成率</h3>
+                    <div class="number">{{ completionRate }}%</div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" :style="{ width: completionRate + '%' }"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据可视化 -->
+            <div class="chart-container" v-if="filteredTasks.length > 0">
+                <h3>📊 数据统计图表</h3>
+                <div class="chart-wrapper">
+                    <canvas id="taskChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 分类管理 -->
+            <div class="categories-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="color: var(--primary-color);">🏷️ 分类管理</h3>
+                    <button class="btn btn-primary btn-small" @click="showCategoryModal = true">
+                        ➕ 添加分类
+                    </button>
+                </div>
+                <div class="categories-list">
+                    <div 
+                        v-for="category in categories" 
+                        :key="category.id"
+                        class="category-item"
+                        :style="{ borderColor: category.color }"
+                    >
+                        <div class="category-color" :style="{ backgroundColor: category.color }"></div>
+                        <span>{{ category.name }}</span>
+                        <button 
+                            class="btn btn-danger btn-small" 
+                            @click="deleteCategory(category.id)"
+                            style="padding: 2px 8px; margin-left: 5px;"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 筛选和搜索 -->
+            <div class="filter-section">
+                <div class="filter-group">
+                    <button 
+                        class="filter-btn" 
+                        :class="{ active: filterStatus === 'all' }"
+                        @click="filterStatus = 'all'"
+                    >
+                        全部
+                    </button>
+                    <button 
+                        class="filter-btn" 
+                        :class="{ active: filterStatus === 'pending' }"
+                        @click="filterStatus = 'pending'"
+                    >
+                        待完成
+                    </button>
+                    <button 
+                        class="filter-btn" 
+                        :class="{ active: filterStatus === 'completed' }"
+                        @click="filterStatus = 'completed'"
+                    >
+                        已完成
+                    </button>
+                </div>
+                <select 
+                    class="category-select" 
+                    v-model="filterCategory"
+                    style="min-width: 150px;"
+                >
+                    <option value="">所有分类</option>
+                    <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                        {{ cat.name }}
+                    </option>
+                </select>
+                <input 
+                    type="text" 
+                    class="search-input" 
+                    v-model="searchQuery"
+                    placeholder="🔍 搜索任务（标题、描述）..."
+                >
+            </div>
+
+            <!-- 输入表单 -->
+            <div class="input-section">
+                <h3 style="color: var(--primary-color); margin-bottom: 15px;">➕ 添加新任务</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>标题 *</label>
+                        <input 
+                            type="text" 
+                            class="form-input" 
+                            v-model="newTask.title"
+                            placeholder="输入任务标题"
+                            @keyup.enter="addTask"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label>截止日期</label>
+                        <input 
+                            type="date" 
+                            class="form-input" 
+                            v-model="newTask.dueDate"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label>优先级</label>
+                        <select class="form-input" v-model="newTask.priority">
+                            <option value="low">低</option>
+                            <option value="medium">中</option>
+                            <option value="high">高</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>分类</label>
+                        <select class="form-input" v-model="newTask.categoryId">
+                            <option value="">无分类</option>
+                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                                {{ cat.name }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>描述</label>
+                    <textarea 
+                        class="form-input form-textarea" 
+                        v-model="newTask.description"
+                        placeholder="输入任务描述（可选）"
+                    ></textarea>
+                </div>
+                <button class="btn btn-primary" @click="addTask" style="margin-top: 10px;">
+                    ➕ 添加任务
+                </button>
+            </div>
+
+            <!-- 任务列表 -->
+            <div class="task-list">
+                <div v-if="filteredTasks.length === 0" class="empty-state">
+                    <div class="empty-state-icon">📝</div>
+                    <p>{{ searchQuery ? '没有找到匹配的任务' : '还没有任务，添加一个开始吧！' }}</p>
+                </div>
+                <div 
+                    v-for="task in filteredTasks" 
+                    :key="task.id"
+                    class="task-item"
+                    :class="{
+                        completed: task.completed,
+                        overdue: isOverdue(task),
+                        'due-soon': isDueSoon(task)
+                    }"
+                >
+                    <input 
+                        type="checkbox" 
+                        class="task-checkbox"
+                        :checked="task.completed"
+                        @change="toggleTask(task.id)"
+                    >
+                    <div class="task-content">
+                        <div class="task-header">
+                            <span class="task-title" v-html="highlightText(task.title)"></span>
+                            <span class="priority-badge" :class="'priority-' + task.priority">
+                                {{ getPriorityText(task.priority) }}
+                            </span>
+                            <span 
+                                v-if="task.categoryId" 
+                                class="category-tag"
+                                :style="getCategoryStyle(task.categoryId)"
+                            >
+                                {{ getCategoryName(task.categoryId) }}
+                            </span>
+                        </div>
+                        <div 
+                            v-if="task.description" 
+                            class="task-description"
+                            v-html="highlightText(task.description)"
+                        ></div>
+                        <div class="task-meta">
+                            <span v-if="task.dueDate">
+                                📅 {{ formatDate(task.dueDate) }}
+                                <span v-if="isOverdue(task)" style="color: var(--danger-color);">
+                                    (已逾期)
+                                </span>
+                                <span v-else-if="isDueSoon(task)" style="color: var(--warning-color);">
+                                    (即将到期)
+                                </span>
+                            </span>
+                            <span>创建于: {{ formatDate(task.createdAt) }}</span>
+                        </div>
+                    </div>
+                    <div class="task-actions">
+                        <button class="btn btn-secondary btn-small" @click="editTask(task)">
+                            ✏️ 编辑
+                        </button>
+                        <button class="btn btn-danger btn-small" @click="deleteTask(task.id)">
+                            🗑️ 删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 编辑任务模态框 -->
+        <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>✏️ 编辑任务</h2>
+                    <button class="modal-close" @click="closeEditModal">×</button>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>标题 *</label>
+                        <input 
+                            type="text" 
+                            class="form-input" 
+                            v-model="editingTask.title"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label>截止日期</label>
+                        <input 
+                            type="date" 
+                            class="form-input" 
+                            v-model="editingTask.dueDate"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label>优先级</label>
+                        <select class="form-input" v-model="editingTask.priority">
+                            <option value="low">低</option>
+                            <option value="medium">中</option>
+                            <option value="high">高</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>分类</label>
+                        <select class="form-input" v-model="editingTask.categoryId">
+                            <option value="">无分类</option>
+                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                                {{ cat.name }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>描述</label>
+                    <textarea 
+                        class="form-input form-textarea" 
+                        v-model="editingTask.description"
+                    ></textarea>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn btn-primary" @click="saveEdit">保存</button>
+                    <button class="btn btn-outline" @click="closeEditModal">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加分类模态框 -->
+        <div v-if="showCategoryModal" class="modal-overlay" @click.self="showCategoryModal = false">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>➕ 添加分类</h2>
+                    <button class="modal-close" @click="showCategoryModal = false">×</button>
+                </div>
+                <div class="form-group">
+                    <label>分类名称 *</label>
+                    <input 
+                        type="text" 
+                        class="form-input" 
+                        v-model="newCategory.name"
+                        placeholder="输入分类名称"
+                    >
+                </div>
+                <div class="form-group">
+                    <label>分类颜色</label>
+                    <input 
+                        type="color" 
+                        class="form-input" 
+                        v-model="newCategory.color"
+                        style="height: 50px; cursor: pointer;"
+                    >
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn btn-primary" @click="addCategory">添加</button>
+                    <button class="btn btn-outline" @click="showCategoryModal = false">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 导入数据模态框 -->
+        <div v-if="showImportModal" class="modal-overlay" @click.self="showImportModal = false">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>📥 导入数据</h2>
+                    <button class="modal-close" @click="showImportModal = false">×</button>
+                </div>
+                <div class="form-group">
+                    <label>粘贴JSON数据</label>
+                    <textarea 
+                        class="form-input form-textarea" 
+                        v-model="importData"
+                        placeholder='粘贴导出的JSON数据，格式: {"tasks":[...], "categories":[...]}'
+                        style="min-height: 200px; font-family: monospace;"
+                    ></textarea>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn btn-primary" @click="importDataFromJson">导入</button>
+                    <button class="btn btn-outline" @click="showImportModal = false">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vue.js 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    tasks: [],
+                    categories: [
+                        { id: 1, name: '学习', color: '#667eea' },
+                        { id: 2, name: '工作', color: '#764ba2' },
+                        { id: 3, name: '生活', color: '#4ecdc4' }
+                    ],
+                    newTask: {
+                        title: '',
+                        description: '',
+                        dueDate: '',
+                        priority: 'medium',
+                        categoryId: ''
+                    },
+                    editingTask: {},
+                    showEditModal: false,
+                    showCategoryModal: false,
+                    showImportModal: false,
+                    newCategory: {
+                        name: '',
+                        color: '#667eea'
+                    },
+                    importData: '',
+                    filterStatus: 'all',
+                    filterCategory: '',
+                    searchQuery: '',
+                    isDarkMode: false,
+                    chart: null
+                };
+            },
+            computed: {
+                totalTasks() {
+                    return this.tasks.length;
+                },
+                completedTasks() {
+                    return this.tasks.filter(task => task.completed).length;
+                },
+                pendingTasks() {
+                    return this.tasks.filter(task => !task.completed).length;
+                },
+                completionRate() {
+                    if (this.totalTasks === 0) return 0;
+                    return Math.round((this.completedTasks / this.totalTasks) * 100);
+                },
+                filteredTasks() {
+                    let result = this.tasks;
+
+                    // 按状态筛选
+                    if (this.filterStatus === 'completed') {
+                        result = result.filter(task => task.completed);
+                    } else if (this.filterStatus === 'pending') {
+                        result = result.filter(task => !task.completed);
+                    }
+
+                    // 按分类筛选
+                    if (this.filterCategory) {
+                        result = result.filter(task => task.categoryId == this.filterCategory);
+                    }
+
+                    // 搜索
+                    if (this.searchQuery.trim()) {
+                        const query = this.searchQuery.toLowerCase();
+                        result = result.filter(task => 
+                            task.title.toLowerCase().includes(query) ||
+                            (task.description && task.description.toLowerCase().includes(query))
+                        );
+                    }
+
+                    return result;
+                }
+            },
+            methods: {
+                addTask() {
+                    if (!this.newTask.title.trim()) {
+                        alert('请输入任务标题');
+                        return;
+                    }
+
+                    const task = {
+                        id: Date.now(),
+                        title: this.newTask.title.trim(),
+                        description: this.newTask.description.trim(),
+                        dueDate: this.newTask.dueDate,
+                        priority: this.newTask.priority,
+                        categoryId: this.newTask.categoryId || null,
+                        completed: false,
+                        createdAt: new Date().toISOString()
+                    };
+
+                    this.tasks.unshift(task);
+                    this.resetNewTask();
+                    this.saveData();
+                    this.updateChart();
+                    this.checkReminders();
+                },
+                resetNewTask() {
+                    this.newTask = {
+                        title: '',
+                        description: '',
+                        dueDate: '',
+                        priority: 'medium',
+                        categoryId: ''
+                    };
+                },
+                editTask(task) {
+                    this.editingTask = { ...task };
+                    this.showEditModal = true;
+                },
+                saveEdit() {
+                    if (!this.editingTask.title.trim()) {
+                        alert('请输入任务标题');
+                        return;
+                    }
+
+                    const index = this.tasks.findIndex(t => t.id === this.editingTask.id);
+                    if (index !== -1) {
+                        this.tasks[index] = { ...this.editingTask };
+                        this.saveData();
+                        this.updateChart();
+                        this.closeEditModal();
+                    }
+                },
+                closeEditModal() {
+                    this.showEditModal = false;
+                    this.editingTask = {};
+                },
+                deleteTask(taskId) {
+                    if (confirm('确定要删除这个任务吗？')) {
+                        this.tasks = this.tasks.filter(task => task.id !== taskId);
+                        this.saveData();
+                        this.updateChart();
+                    }
+                },
+                toggleTask(taskId) {
+                    const task = this.tasks.find(t => t.id === taskId);
+                    if (task) {
+                        task.completed = !task.completed;
+                        this.saveData();
+                        this.updateChart();
+                        this.checkReminders();
+                    }
+                },
+                addCategory() {
+                    if (!this.newCategory.name.trim()) {
+                        alert('请输入分类名称');
+                        return;
+                    }
+
+                    const category = {
+                        id: Date.now(),
+                        name: this.newCategory.name.trim(),
+                        color: this.newCategory.color
+                    };
+
+                    this.categories.push(category);
+                    this.newCategory = { name: '', color: '#667eea' };
+                    this.showCategoryModal = false;
+                    this.saveData();
+                    this.updateChart();
+                },
+                deleteCategory(categoryId) {
+                    if (confirm('删除分类不会删除任务，但会移除任务的分类标记。确定要删除吗？')) {
+                        // 移除任务中的分类引用
+                        this.tasks.forEach(task => {
+                            if (task.categoryId == categoryId) {
+                                task.categoryId = null;
+                            }
+                        });
+                        this.categories = this.categories.filter(cat => cat.id !== categoryId);
+                        this.saveData();
+                        this.updateChart();
+                    }
+                },
+                getCategoryName(categoryId) {
+                    const category = this.categories.find(cat => cat.id == categoryId);
+                    return category ? category.name : '';
+                },
+                getCategoryStyle(categoryId) {
+                    const category = this.categories.find(cat => cat.id == categoryId);
+                    if (category) {
+                        return {
+                            backgroundColor: category.color + '20',
+                            color: category.color,
+                            border: `1px solid ${category.color}`
+                        };
+                    }
+                    return {};
+                },
+                getPriorityText(priority) {
+                    const map = {
+                        high: '高优先级',
+                        medium: '中优先级',
+                        low: '低优先级'
+                    };
+                    return map[priority] || priority;
+                },
+                formatDate(dateString) {
+                    if (!dateString) return '';
+                    const date = new Date(dateString);
+                    return date.toLocaleDateString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit'
+                    });
+                },
+                isOverdue(task) {
+                    if (!task.dueDate || task.completed) return false;
+                    return new Date(task.dueDate) < new Date() && !task.completed;
+                },
+                isDueSoon(task) {
+                    if (!task.dueDate || task.completed) return false;
+                    const dueDate = new Date(task.dueDate);
+                    const today = new Date();
+                    const diffTime = dueDate - today;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    return diffDays > 0 && diffDays <= 3;
+                },
+                highlightText(text) {
+                    if (!this.searchQuery.trim() || !text) return text;
+                    const regex = new RegExp(`(${this.searchQuery})`, 'gi');
+                    return text.replace(regex, '<span class="highlight">$1</span>');
+                },
+                toggleTheme() {
+                    this.isDarkMode = !this.isDarkMode;
+                    const html = document.documentElement;
+                    if (this.isDarkMode) {
+                        html.setAttribute('data-theme', 'dark');
+                    } else {
+                        html.removeAttribute('data-theme');
+                    }
+                    localStorage.setItem('theme', this.isDarkMode ? 'dark' : 'light');
+                },
+                exportData() {
+                    const data = {
+                        tasks: this.tasks,
+                        categories: this.categories,
+                        exportDate: new Date().toISOString()
+                    };
+                    const json = JSON.stringify(data, null, 2);
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `待办事项_${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                },
+                importDataFromJson() {
+                    try {
+                        const data = JSON.parse(this.importData);
+                        if (data.tasks && Array.isArray(data.tasks)) {
+                            this.tasks = data.tasks;
+                        }
+                        if (data.categories && Array.isArray(data.categories)) {
+                            this.categories = data.categories;
+                        }
+                        this.saveData();
+                        this.updateChart();
+                        this.showImportModal = false;
+                        this.importData = '';
+                        alert('数据导入成功！');
+                    } catch (e) {
+                        alert('导入失败：JSON格式错误\n' + e.message);
+                    }
+                },
+                saveData() {
+                    const data = {
+                        tasks: this.tasks,
+                        categories: this.categories
+                    };
+                    localStorage.setItem('todoData', JSON.stringify(data));
+                },
+                loadData() {
+                    const saved = localStorage.getItem('todoData');
+                    if (saved) {
+                        try {
+                            const data = JSON.parse(saved);
+                            if (data.tasks) this.tasks = data.tasks;
+                            if (data.categories) this.categories = data.categories;
+                        } catch (e) {
+                            console.error('加载数据失败:', e);
+                        }
+                    }
+                },
+                loadTheme() {
+                    const savedTheme = localStorage.getItem('theme');
+                    if (savedTheme === 'dark') {
+                        this.isDarkMode = true;
+                        document.documentElement.setAttribute('data-theme', 'dark');
+                    }
+                },
+                updateChart() {
+                    if (!this.tasks.length) {
+                        if (this.chart) {
+                            this.chart.destroy();
+                            this.chart = null;
+                        }
+                        return;
+                    }
+
+                    this.$nextTick(() => {
+                        const ctx = document.getElementById('taskChart');
+                        if (!ctx) return;
+
+                        // 按分类统计
+                        const categoryStats = {};
+                        this.categories.forEach(cat => {
+                            categoryStats[cat.name] = this.tasks.filter(t => t.categoryId == cat.id).length;
+                        });
+                        categoryStats['无分类'] = this.tasks.filter(t => !t.categoryId).length;
+
+                        // 按优先级统计
+                        const priorityStats = {
+                            '高优先级': this.tasks.filter(t => t.priority === 'high').length,
+                            '中优先级': this.tasks.filter(t => t.priority === 'medium').length,
+                            '低优先级': this.tasks.filter(t => t.priority === 'low').length
+                        };
+
+                        if (this.chart) {
+                            this.chart.destroy();
+                        }
+
+                        this.chart = new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels: ['已完成', '待完成', '高优先级', '中优先级', '低优先级'],
+                                datasets: [{
+                                    label: '任务数量',
+                                    data: [
+                                        this.completedTasks,
+                                        this.pendingTasks,
+                                        priorityStats['高优先级'],
+                                        priorityStats['中优先级'],
+                                        priorityStats['低优先级']
+                                    ],
+                                    backgroundColor: [
+                                        'rgba(78, 205, 196, 0.8)',
+                                        'rgba(102, 126, 234, 0.8)',
+                                        'rgba(255, 107, 107, 0.8)',
+                                        'rgba(255, 167, 38, 0.8)',
+                                        'rgba(78, 205, 196, 0.8)'
+                                    ],
+                                    borderColor: [
+                                        'rgba(78, 205, 196, 1)',
+                                        'rgba(102, 126, 234, 1)',
+                                        'rgba(255, 107, 107, 1)',
+                                        'rgba(255, 167, 38, 1)',
+                                        'rgba(78, 205, 196, 1)'
+                                    ],
+                                    borderWidth: 2
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        titleColor: '#fff',
+                                        bodyColor: '#fff'
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            stepSize: 1
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    });
+                },
+                checkReminders() {
+                    if (!('Notification' in window)) {
+                        return;
+                    }
+
+                    if (Notification.permission === 'granted') {
+                        this.tasks.forEach(task => {
+                            if (task.completed || !task.dueDate) return;
+
+                            const dueDate = new Date(task.dueDate);
+                            const today = new Date();
+                            const diffTime = dueDate - today;
+                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                            if (diffDays === 3 || diffDays === 1) {
+                                new Notification('任务提醒', {
+                                    body: `任务"${task.title}"将在${diffDays}天后到期`,
+                                    icon: '📅'
+                                });
+                            } else if (diffDays < 0) {
+                                new Notification('任务逾期提醒', {
+                                    body: `任务"${task.title}"已逾期`,
+                                    icon: '⚠️'
+                                });
+                            }
+                        });
+                    } else if (Notification.permission !== 'denied') {
+                        Notification.requestPermission().then(permission => {
+                            if (permission === 'granted') {
+                                this.checkReminders();
+                            }
+                        });
+                    }
+                }
+            },
+            mounted() {
+                this.loadTheme();
+                this.loadData();
+                this.updateChart();
+                this.checkReminders();
+
+                // 请求通知权限
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+
+                // 定期检查提醒
+                setInterval(() => {
+                    this.checkReminders();
+                }, 60000); // 每分钟检查一次
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
